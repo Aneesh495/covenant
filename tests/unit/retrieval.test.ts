@@ -159,6 +159,16 @@ describe("Hybrid Retrieval Engine with BM25, Dense Embeddings, and Exact Term Ma
     expect(fused[0].rrfScore).toBeGreaterThan(fused[1].rrfScore);
   });
 
+  it("counts a chunk only once per ranking and keeps its best rank", () => {
+    const best = [{ chunkId: "a", rank: 1 }, { chunkId: "b", rank: 2 }];
+    const dense = [{ chunkId: "a", rank: 2 }];
+    const exact = [{ chunkId: "b", rank: 1 }];
+    const duplicate = [{ chunkId: "a", rank: 3 }, ...best, { chunkId: "a", rank: 5 }];
+    expect(reciprocalRankFusion(duplicate, dense, exact)).toEqual(
+      reciprocalRankFusion(best, dense, exact)
+    );
+  });
+
   it("executes end-to-end hybrid retrieval with caching in HybridRetrievalEngine", async () => {
     const engine = new HybridRetrievalEngine();
     await engine.indexDocument(testDoc);
