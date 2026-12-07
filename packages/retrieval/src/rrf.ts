@@ -31,29 +31,29 @@ export function reciprocalRankFusion(
 
   const scoreMap = new Map<string, { rrfScore: number; bm25Rank?: number; denseRank?: number; exactRank?: number }>();
 
-  // Process BM25 rankings
-  for (const item of bm25Results) {
-    const current = scoreMap.get(item.chunkId) || { rrfScore: 0 };
-    current.rrfScore += wBm25 / (k + item.rank);
-    current.bm25Rank = item.rank;
-    scoreMap.set(item.chunkId, current);
+  // Each ranking contributes at most once per chunk, at its best rank.
+  // An upstream duplicate must not inflate the score or overwrite that rank.
+  function addRanking(
+    items: RankedItem[],
+    rankField: "bm25Rank" | "denseRank" | "exactRank",
+    weight: number
+  ): void {
+    const bestRanks = new Map<string, number>();
+    for (const { chunkId, rank } of items) {
+      const previous = bestRanks.get(chunkId);
+      if (previous === undefined || rank < previous) bestRanks.set(chunkId, rank);
+    }
+    for (const [chunkId, rank] of bestRanks) {
+      const current = scoreMap.get(chunkId) || { rrfScore: 0 };
+      current.rrfScore += weight / (k + rank);
+      current[rankField] = rank;
+      scoreMap.set(chunkId, current);
+    }
   }
 
-  // Process Dense rankings
-  for (const item of denseResults) {
-    const current = scoreMap.get(item.chunkId) || { rrfScore: 0 };
-    current.rrfScore += wDense / (k + item.rank);
-    current.denseRank = item.rank;
-    scoreMap.set(item.chunkId, current);
-  }
-
-  // Process Exact Term rankings
-  for (const item of exactResults) {
-    const current = scoreMap.get(item.chunkId) || { rrfScore: 0 };
-    current.rrfScore += wExact / (k + item.rank);
-    current.exactRank = item.rank;
-    scoreMap.set(item.chunkId, current);
-  }
+  addRanking(bm25Results, "bm25Rank", wBm25);
+  addRanking(denseResults, "denseRank", wDense);
+  addRanking(exactResults, "exactRank", wExact);
 
   const sorted = Array.from(scoreMap.entries())
     .sort((a, b) => b[1].rrfScore - a[1].rrfScore);
