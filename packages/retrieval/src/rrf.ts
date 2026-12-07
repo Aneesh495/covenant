@@ -43,12 +43,12 @@ export function reciprocalRankFusion(
       const previous = bestRanks.get(chunkId);
       if (previous === undefined || rank < previous) bestRanks.set(chunkId, rank);
     }
-    for (const [chunkId, rank] of bestRanks) {
+    bestRanks.forEach((rank, chunkId) => {
       const current = scoreMap.get(chunkId) || { rrfScore: 0 };
       current.rrfScore += weight / (k + rank);
       current[rankField] = rank;
       scoreMap.set(chunkId, current);
-    }
+    });
   }
 
   addRanking(bm25Results, "bm25Rank", wBm25);
