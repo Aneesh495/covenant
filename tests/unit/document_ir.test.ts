@@ -157,6 +157,28 @@ describe("DocumentIR and Canonical Text Indexing", () => {
     );
   });
 
+  it("rejects tied context hints but accepts uniquely stronger matches", () => {
+    const quote = "payment is due";
+    const filler = " neutral".repeat(30);
+    const repeated = buildCanonicalDocument([{
+      ...samplePages[0],
+      rawBlocks: [{
+        ...samplePages[0].rawBlocks[0],
+        text: `standard ${quote}${filler} standard invoice ${quote}`,
+      }],
+    }]);
+    const doc = { ...sampleDoc, ...repeated };
+    expect(() => resolveProposedEvidence(doc, {
+      exactQuote: quote,
+      contextHint: "standard",
+    })).toThrow(/Ambiguous quote/);
+    const resolved = resolveProposedEvidence(doc, {
+      exactQuote: quote,
+      contextHint: "standard invoice",
+    });
+    expect(resolved.startOffset).toBe(doc.canonicalText.lastIndexOf(quote));
+  });
+
   it("serializes and deserializes DocumentIR with schema validation", () => {
     const serialized = serializeDocumentIR(sampleDoc);
     const deserialized = deserializeDocumentIR(serialized);
