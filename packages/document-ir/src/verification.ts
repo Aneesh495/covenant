@@ -111,6 +111,8 @@ export function resolveProposedEvidence(
       const hint = proposed.contextHint.trim();
       let bestScore = -1;
       let bestIndex = -1;
+      let tied = false;
+      const hintWords = Array.from(new Set(hint.split(/\s+/).filter((word) => word.length > 3)));
 
       for (const occ of allOccurrences) {
         const windowStart = Math.max(0, occ - 100);
@@ -118,7 +120,6 @@ export function resolveProposedEvidence(
         const windowText = canonical.slice(windowStart, windowEnd);
 
         let score = 0;
-        const hintWords = hint.split(/\s+/).filter((w) => w.length > 3);
         for (const word of hintWords) {
           if (windowText.includes(word)) score++;
         }
@@ -126,10 +127,13 @@ export function resolveProposedEvidence(
         if (score > bestScore) {
           bestScore = score;
           bestIndex = occ;
+          tied = false;
+        } else if (score === bestScore) {
+          tied = true;
         }
       }
 
-      if (bestIndex !== -1 && bestScore > 0) {
+      if (bestIndex !== -1 && bestScore > 0 && !tied) {
         selectedStart = bestIndex;
       } else {
         throw new EvidenceVerificationError(
