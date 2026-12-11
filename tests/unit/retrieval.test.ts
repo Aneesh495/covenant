@@ -87,6 +87,25 @@ describe("Hybrid Retrieval Engine with BM25, Dense Embeddings, and Exact Term Ma
     expect(chunks.some((c) => c.headingContext.includes("INDEMNIFICATION"))).toBe(true);
   });
 
+  it("never carries a previous section into a chunk labeled with the next heading", () => {
+    const chunks = new HeadingAwareChunker({ targetChunkChars: 1000, overlapChars: 150 }).chunkDocument(testDoc);
+    expect(chunks.map((chunk) => chunk.blockIds)).toEqual([
+      ["b-head-1", "b-liab-clause"],
+      ["b-head-2", "b-term-clause", "b-tech-clause"],
+    ]);
+    expect(chunks[1].headingContext).toContain("TERM AND TERMINATION");
+  });
+
+  it("keeps useful overlap without emitting an overlap-only final chunk", () => {
+    const chunks = new HeadingAwareChunker({ targetChunkChars: 120, overlapChars: 150 }).chunkDocument(testDoc);
+    expect(chunks.map((chunk) => chunk.blockIds)).toEqual([
+      ["b-head-1", "b-liab-clause"],
+      ["b-head-2", "b-term-clause"],
+      ["b-head-2", "b-term-clause", "b-tech-clause"],
+    ]);
+    expect(chunks.map((chunk) => chunk.chunkIndex)).toEqual([0, 1, 2]);
+  });
+
   it("scores keyword queries with BM25 inverted index", () => {
     const chunker = new HeadingAwareChunker();
     const chunks = chunker.chunkDocument(testDoc);

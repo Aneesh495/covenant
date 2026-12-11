@@ -42,8 +42,16 @@ export class HeadingAwareChunker {
     let currentChunkBlocks: BlockNode[] = [];
     let currentChunkLength = 0;
 
-    const flushChunk = () => {
-      if (currentChunkBlocks.length === 0) return;
+    let hasFreshBlocks = false;
+
+    const flushChunk = (keepOverlap = false) => {
+      if (!hasFreshBlocks) {
+        if (!keepOverlap) {
+          currentChunkBlocks = [];
+          currentChunkLength = 0;
+        }
+        return;
+      }
 
       const firstBlock = currentChunkBlocks[0];
       const lastBlock = currentChunkBlocks[currentChunkBlocks.length - 1];
@@ -62,7 +70,14 @@ export class HeadingAwareChunker {
         blockIds: currentChunkBlocks.map((b) => b.id),
       });
 
-      // Retain overlap: keep blocks from the end that fit in overlapChars
+      hasFreshBlocks = false;
+      if (!keepOverlap) {
+        currentChunkBlocks = [];
+        currentChunkLength = 0;
+        return;
+      }
+
+      // Retain overlap within this section only.
       const overlapBlocks: BlockNode[] = [];
       let overlapLen = 0;
       for (let i = currentChunkBlocks.length - 1; i >= 0; i--) {
@@ -89,10 +104,11 @@ export class HeadingAwareChunker {
       }
 
       currentChunkBlocks.push(block);
+      hasFreshBlocks = true;
       currentChunkLength += block.text.length;
 
       if (currentChunkLength >= this.targetChunkChars) {
-        flushChunk();
+        flushChunk(true);
       }
     }
 
