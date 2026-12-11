@@ -16,5 +16,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npm test -- tests/unit/document_ir.test.ts
+      - run: npm test -- tests/unit/document_ir.test.ts tests/unit/retrieval.test.ts
       - run: npm run build
