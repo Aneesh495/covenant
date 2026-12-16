@@ -8,7 +8,7 @@ export interface ExactTermMatch {
   rank: number;
 }
 
-const CLAUSE_PATTERN = /(?:section|article|clause|paragraph|§)\s*(\d+(\.\d+)*(\([a-zA-Z0-9]+\))*)/gi;
+const CLAUSE_PATTERN = /(\b(?:section|article|clause|paragraph)|§)\s*(\d+(?:\.\d+)*(?:\([a-z0-9]+\))*)(?![\w]|\.\d)/gi;
 const AMOUNT_PATTERN = /(?:\$|€|£|USD|EUR|GBP)\s*[\d,]+(?:\.\d+)?(?:\s*(?:k|m|million|billion|thousand))?/gi;
 const DURATION_PATTERN = /\b\d+\s*(?:business\s*|calendar\s*)?(?:days?|months?|years?|weeks?|hours?)\b/gi;
 const DATE_PATTERN = /\b(?:\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2}|(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:,\s*\d{4})?)\b/gi;
@@ -20,6 +20,13 @@ const COMMON_SKILLS = new Set([
   "kafka", "spark", "hadoop", "pytorch", "tensorflow", "fastapi", "django", "flask",
   "linux", "git", "dbt", "bigquery", "airflow", "terraform"
 ]);
+
+function clauseIdentifiers(text: string): string[] {
+  return Array.from(text.matchAll(CLAUSE_PATTERN), (match) => {
+    const kind = match[1].toLowerCase();
+    return kind + (kind === "§" ? "" : " ") + match[2].toLowerCase();
+  });
+}
 
 export class ExactTermMatcher {
   private chunks: DocumentChunk[] = [];
@@ -35,9 +42,9 @@ export class ExactTermMatcher {
 
     // Extract clause patterns from query
     let match: RegExpExecArray | null;
-    const clauseRegex = new RegExp(CLAUSE_PATTERN);
-    while ((match = clauseRegex.exec(query)) !== null) {
-      extractedTerms.push({ term: match[0].toLowerCase(), type: "clause_number" });
+    const clauses = clauseIdentifiers(query);
+    for (const term of clauses) {
+      extractedTerms.push({ term, type: "clause_number" });
     }
 
     // Extract amount patterns
@@ -82,8 +89,10 @@ export class ExactTermMatcher {
     for (const chunk of this.chunks) {
       const chunkTextLower = `${chunk.headingContext} ${chunk.text}`.toLowerCase();
 
+      const chunkClauses = clauses.length ? new Set(clauseIdentifiers(chunkTextLower)) : null;
       for (const { term, type } of extractedTerms) {
-        if (chunkTextLower.includes(term)) {
+        const matches = type === "clause_number" ? chunkClauses?.has(term) : chunkTextLower.includes(term);
+        if (matches) {
           const current = chunkScores.get(chunk.id);
           const termScore = type === "verbatim" ? 3.0 : type === "clause_number" ? 2.5 : type === "amount" ? 2.0 : 1.5;
           const newScore = (current?.score || 0) + termScore;
