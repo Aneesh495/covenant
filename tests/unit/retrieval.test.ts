@@ -135,6 +135,18 @@ describe("Hybrid Retrieval Engine with BM25, Dense Embeddings, and Exact Term Ma
     expect(topChunk?.text).toContain("terminate");
   });
 
+  it("does not match an amount that is only a prefix of another amount", () => {
+    const [template] = new HeadingAwareChunker().chunkDocument(testDoc);
+    const exact = new ExactTermMatcher();
+    exact.index([
+      { ...template, id: "larger", headingContext: "", text: "The cap is $500,000." },
+      { ...template, id: "exact", headingContext: "", text: "The fee is $500." },
+      { ...template, id: "fraction", headingContext: "", text: "The fee is $500.25." },
+    ]);
+    expect(exact.search("$500").map((result) => result.chunkId)).toEqual(["exact"]);
+    expect(exact.search("$500,000").map((result) => result.chunkId)).toEqual(["larger"]);
+  });
+
   it("retrieves exact clause numbers, monetary amounts, and technical skills", () => {
     const chunker = new HeadingAwareChunker();
     const chunks = chunker.chunkDocument(testDoc);

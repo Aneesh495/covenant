@@ -28,6 +28,10 @@ function clauseIdentifiers(text: string): string[] {
   });
 }
 
+function amountTokens(text: string): string[] {
+  return Array.from(text.matchAll(AMOUNT_PATTERN), (match) => match[0].toLowerCase());
+}
+
 export class ExactTermMatcher {
   private chunks: DocumentChunk[] = [];
 
@@ -47,10 +51,9 @@ export class ExactTermMatcher {
       extractedTerms.push({ term, type: "clause_number" });
     }
 
-    // Extract amount patterns
-    const amountRegex = new RegExp(AMOUNT_PATTERN);
-    while ((match = amountRegex.exec(query)) !== null) {
-      extractedTerms.push({ term: match[0].toLowerCase(), type: "amount" });
+    const amounts = amountTokens(query);
+    for (const term of amounts) {
+      extractedTerms.push({ term, type: "amount" });
     }
 
     // Extract duration patterns
@@ -90,8 +93,12 @@ export class ExactTermMatcher {
       const chunkTextLower = `${chunk.headingContext} ${chunk.text}`.toLowerCase();
 
       const chunkClauses = clauses.length ? new Set(clauseIdentifiers(chunkTextLower)) : null;
+      const chunkAmounts = amounts.length ? new Set(amountTokens(chunkTextLower)) : null;
       for (const { term, type } of extractedTerms) {
-        const matches = type === "clause_number" ? chunkClauses?.has(term) : chunkTextLower.includes(term);
+        let matches;
+        if (type === "clause_number") matches = chunkClauses?.has(term);
+        else if (type === "amount") matches = chunkAmounts?.has(term);
+        else matches = chunkTextLower.includes(term);
         if (matches) {
           const current = chunkScores.get(chunk.id);
           const termScore = type === "verbatim" ? 3.0 : type === "clause_number" ? 2.5 : type === "amount" ? 2.0 : 1.5;
