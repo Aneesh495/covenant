@@ -193,6 +193,26 @@ describe("Contract Intelligence Pipeline", () => {
     expect(sec4Entity?.exceptions?.some((ex) => ex.includes("gross negligence"))).toBe(true);
   });
 
+  it("treats stated weeks and equivalent days as the same notice duration", () => {
+    const heading = { text: "SECTION 1. TERMINATION", type: "heading" as const };
+    const make = (duration: string) => buildTestDocument([
+      heading,
+      { text: `Either party may terminate with ${duration} written notice.` },
+    ]);
+    const comparator = new VersionComparator();
+    const equivalent = comparator.compareContracts(make("2 weeks"), make("14 days"));
+    expect(equivalent.alignments).toHaveLength(1);
+    expect(equivalent.alignments[0].numericChanges).toEqual([]);
+
+    const changed = comparator.compareContracts(make("1 week"), make("2 weeks"));
+    expect(changed.alignments[0].numericChanges[0]).toMatchObject({
+      field: "notice_period_days",
+      oldValue: 7,
+      newValue: 14,
+      unit: "days",
+    });
+  });
+
   it("compares contract revisions detecting identical, modified, added, deleted, and numeric shifts", () => {
     const docV1 = buildTestDocument(sampleContractBlocks);
 
