@@ -120,7 +120,7 @@ export class EntityExtractor {
       const num = parseInt(match[1], 10);
       const rawUnit = match[3].toLowerCase();
       let normalizedUnit = "days";
-      let daysValue = num;
+      let daysValue = rawUnit.startsWith("week") ? num * 7 : num;
 
       if (rawUnit.startsWith("month")) {
         normalizedUnit = "months";
@@ -139,7 +139,7 @@ export class EntityExtractor {
         lowerWindow.includes("restrictive") ||
         lowerWindow.includes("solicit")
       ) {
-        const monthsVal = normalizedUnit === "months" ? num : (normalizedUnit === "years" ? num * 12 : Math.round(num / 30));
+        const monthsVal = normalizedUnit === "months" ? num : (normalizedUnit === "years" ? num * 12 : Math.round(daysValue / 30));
         const item = {
           value: monthsVal,
           unit: "months",
@@ -185,7 +185,7 @@ export class EntityExtractor {
         lowerWindow.includes("term of confidentiality") ||
         lowerWindow.includes("period of")
       ) {
-        const yearsVal = normalizedUnit === "years" ? num : (normalizedUnit === "months" ? Math.round(num / 12) : Math.round(num / 365));
+        const yearsVal = normalizedUnit === "years" ? num : (normalizedUnit === "months" ? Math.round(num / 12) : Math.round(daysValue / 365));
         const item = {
           value: yearsVal,
           unit: "years",
