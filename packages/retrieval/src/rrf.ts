@@ -29,6 +29,11 @@ export function reciprocalRankFusion(
   const wDense = options.denseWeight ?? 1.0;
   const wExact = options.exactWeight ?? 1.5;
 
+  if (!Number.isFinite(k) || k < 0 ||
+      [wBm25, wDense, wExact].some(weight => !Number.isFinite(weight) || weight < 0)) {
+    throw new RangeError("RRF requires a finite nonnegative k and weights");
+  }
+
   const scoreMap = new Map<string, { rrfScore: number; bm25Rank?: number; denseRank?: number; exactRank?: number }>();
 
   // Each ranking contributes at most once per chunk, at its best rank.
@@ -40,12 +45,18 @@ export function reciprocalRankFusion(
   ): void {
     const bestRanks = new Map<string, number>();
     for (const { chunkId, rank } of items) {
+      if (!Number.isSafeInteger(rank) || rank < 1) {
+        throw new RangeError("RRF ranks must be positive safe integers");
+      }
       const previous = bestRanks.get(chunkId);
       if (previous === undefined || rank < previous) bestRanks.set(chunkId, rank);
     }
     bestRanks.forEach((rank, chunkId) => {
       const current = scoreMap.get(chunkId) || { rrfScore: 0 };
       current.rrfScore += weight / (k + rank);
+      if (!Number.isFinite(current.rrfScore)) {
+        throw new RangeError("RRF score exceeds finite numeric range");
+      }
       current[rankField] = rank;
       scoreMap.set(chunkId, current);
     });
