@@ -200,6 +200,21 @@ describe("Hybrid Retrieval Engine with BM25, Dense Embeddings, and Exact Term Ma
     );
   });
 
+  it("rejects invalid ranks and fusion settings before producing scores", () => {
+    for (const rank of [0, -60, -1, 1.5, NaN, Infinity]) {
+      expect(() => reciprocalRankFusion([{ chunkId: "a", rank }], [], [])).toThrow(RangeError);
+    }
+    for (const opts of [{ k: -1 }, { k: NaN }, { k: Infinity },
+      { bm25Weight: -1 }, { denseWeight: NaN }, { exactWeight: Infinity }]) {
+      expect(() => reciprocalRankFusion([{ chunkId: "a", rank: 1 }], [], [], opts)).toThrow(RangeError);
+    }
+    const maxRank = [{ chunkId: "a", rank: 1 }];
+    expect(() => reciprocalRankFusion(maxRank, maxRank, [], {
+      k: 0, bm25Weight: Number.MAX_VALUE, denseWeight: Number.MAX_VALUE,
+    })).toThrow(RangeError);
+    expect(reciprocalRankFusion(maxRank, [], [], { k: 0, bm25Weight: 1 })[0].rrfScore).toBe(1);
+  });
+
   it("executes end-to-end hybrid retrieval with caching in HybridRetrievalEngine", async () => {
     const engine = new HybridRetrievalEngine();
     await engine.indexDocument(testDoc);
