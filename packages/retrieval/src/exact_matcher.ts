@@ -1,4 +1,4 @@
-import { DocumentChunk } from "./chunker";
+import type { DocumentChunk } from "./chunker";
 
 export interface ExactTermMatch {
   chunkId: string;
@@ -30,6 +30,15 @@ function clauseIdentifiers(text: string): string[] {
 
 function amountTokens(text: string): string[] {
   return Array.from(text.matchAll(AMOUNT_PATTERN), (match) => match[0].toLowerCase());
+}
+
+function matchedTokens(text: string, pattern: RegExp): Set<string> {
+  return new Set(Array.from(text.matchAll(pattern), (match) => match[0].toLowerCase()));
+}
+
+function includesSkill(text: string, skill: string): boolean {
+  const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, "u").test(text);
 }
 
 export class ExactTermMatcher {
@@ -94,10 +103,17 @@ export class ExactTermMatcher {
 
       const chunkClauses = clauses.length ? new Set(clauseIdentifiers(chunkTextLower)) : null;
       const chunkAmounts = amounts.length ? new Set(amountTokens(chunkTextLower)) : null;
+      const chunkDurations = matchedTokens(chunkTextLower, DURATION_PATTERN);
+      const chunkDates = matchedTokens(chunkTextLower, DATE_PATTERN);
+      // An explicitly yearless query can match the same month/day with a year.
+      for (const date of Array.from(chunkDates)) chunkDates.add(date.replace(/,\s*\d{4}$/, ""));
       for (const { term, type } of extractedTerms) {
         let matches;
         if (type === "clause_number") matches = chunkClauses?.has(term);
         else if (type === "amount") matches = chunkAmounts?.has(term);
+        else if (type === "duration") matches = chunkDurations.has(term);
+        else if (type === "date") matches = chunkDates.has(term);
+        else if (type === "named_skill") matches = includesSkill(chunkTextLower, term);
         else matches = chunkTextLower.includes(term);
         if (matches) {
           const current = chunkScores.get(chunk.id);
