@@ -147,6 +147,23 @@ describe("Hybrid Retrieval Engine with BM25, Dense Embeddings, and Exact Term Ma
     expect(exact.search("$500,000").map((result) => result.chunkId)).toEqual(["larger"]);
   });
 
+  it("does not rank substrings as exact durations, dates, or skills", () => {
+    const [template] = new HeadingAwareChunker().chunkDocument(testDoc);
+    const exact = new ExactTermMatcher();
+    exact.index([
+      { ...template, id: "partial", headingContext: "", text: "12 days, ongoing, January 12, 2026" },
+      { ...template, id: "exact", headingContext: "", text: "2 days, Go, January 1, 2026" },
+      { ...template, id: "sql", headingContext: "", text: "SQL; Node.js." },
+      { ...template, id: "postgres", headingContext: "", text: "PostgreSQL" },
+    ]);
+    for (const query of ["2 days", "Go", "January 1", "January 1, 2026"]) {
+      expect(exact.search(query).map((result) => result.chunkId)).toEqual(["exact"]);
+    }
+    for (const query of ["SQL", "Node.js"]) {
+      expect(exact.search(query).map((result) => result.chunkId)).toEqual(["sql"]);
+    }
+  });
+
   it("retrieves exact clause numbers, monetary amounts, and technical skills", () => {
     const chunker = new HeadingAwareChunker();
     const chunks = chunker.chunkDocument(testDoc);
