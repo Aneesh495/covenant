@@ -106,7 +106,7 @@ export class ExactTermMatcher {
       const chunkDurations = matchedTokens(chunkTextLower, DURATION_PATTERN);
       const chunkDates = matchedTokens(chunkTextLower, DATE_PATTERN);
       // An explicitly yearless query can match the same month/day with a year.
-      for (const date of [...chunkDates]) chunkDates.add(date.replace(/,\s*\d{4}$/, ""));
+      for (const date of Array.from(chunkDates)) chunkDates.add(date.replace(/,\s*\d{4}$/, ""));
       for (const { term, type } of extractedTerms) {
         let matches;
         if (type === "clause_number") matches = chunkClauses?.has(term);
