@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-import { IBlobStore, BlobRef } from "./interface";
+import type { IBlobStore, BlobRef } from "./interface";
 import { CovenantError } from "@covenant/shared";
 
 export class LocalFsBlobStore implements IBlobStore {
@@ -15,6 +15,9 @@ export class LocalFsBlobStore implements IBlobStore {
   }
 
   private getBlobPath(sha256: string): { dirPath: string; filePath: string; metaPath: string } {
+    if (typeof sha256 !== "string" || !/^[0-9a-f]{64}$/.test(sha256)) {
+      throw new CovenantError({ message: "Invalid SHA-256 blob identifier", code: "INVALID_INPUT", statusCode: 400 });
+    }
     const prefix = sha256.slice(0, 2);
     const dirPath = path.join(this.baseDir, prefix);
     const filePath = path.join(dirPath, sha256);
@@ -37,7 +40,8 @@ export class LocalFsBlobStore implements IBlobStore {
     // Deduplication check: if file already exists with same size, reuse without rewrite
     if (fs.existsSync(filePath)) {
       const stat = fs.statSync(filePath);
-      if (stat.size === buffer.length) {
+      if (stat.isFile() && stat.size === buffer.length &&
+          crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex") === sha256) {
         if (!fs.existsSync(metaPath)) {
           fs.writeFileSync(metaPath, JSON.stringify(ref, null, 2), "utf-8");
         }
@@ -68,7 +72,11 @@ export class LocalFsBlobStore implements IBlobStore {
       });
     }
 
-    return fs.readFileSync(filePath);
+    const bytes = fs.readFileSync(filePath);
+    if (crypto.createHash("sha256").update(bytes).digest("hex") !== sha256) {
+      throw new CovenantError({ message: "Blob integrity check failed", code: "CORRUPT_DOCUMENT", statusCode: 422 });
+    }
+    return bytes;
   }
 
   async exists(sha256: string): Promise<boolean> {

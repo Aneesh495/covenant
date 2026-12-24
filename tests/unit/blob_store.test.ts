@@ -50,6 +50,25 @@ describe("Content Addressed Blob Store", () => {
     await expect(store.get(nonExistent)).rejects.toThrow("Blob not found");
   });
 
+  it("rejects noncanonical hash paths before any filesystem operation", async () => {
+    for (const hash of ["../outside", "0".repeat(63), "G".repeat(64), "A".repeat(64)]) {
+      for (const call of [() => store.get(hash), () => store.exists(hash),
+                          () => store.delete(hash), () => store.getMetadata(hash)]) {
+        await expect(call()).rejects.toMatchObject({ code: "INVALID_INPUT", statusCode: 400 });
+      }
+    }
+  });
+
+  it("detects same-size corruption and heals it on a repeated put", async () => {
+    const payload = Buffer.from("valid data");
+    const ref = await store.put(payload, "text/plain");
+    const file = path.join(testDir, ref.sha256.slice(0, 2), ref.sha256);
+    fs.writeFileSync(file, Buffer.alloc(payload.length, 0x78));
+    await expect(store.get(ref.sha256)).rejects.toThrow(/integrity/i);
+    await store.put(payload, "text/plain");
+    expect(await store.get(ref.sha256)).toEqual(payload);
+  });
+
   it("deletes blob and metadata cleanly", async () => {
     const payload = Buffer.from("Temporary blob to be deleted");
     const ref = await store.put(payload, "text/plain");
